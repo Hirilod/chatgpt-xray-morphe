@@ -5,7 +5,7 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import org.w3c.dom.Element
 
-val routedPreview = patch(name="Xray ARM64 preview (limited IPC protection)",default=false,
+val routedPreview = patch(name="Xray ARM64 preview (limited IPC protection)",default=true,
  description="Enables INTERNET for embedded Xray. Guard covers known transports only. No global IPC isolation.") {
  compatibleWith(target)
  dependsOn(webViewOfflinePatch,adsCronetOfflinePatch,contentDescriptorGuard,valdiUrlConnectionPatch,urlConnectionPatch,xrayConfigPatch)
