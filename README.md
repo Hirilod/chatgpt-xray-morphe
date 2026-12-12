@@ -1,6 +1,6 @@
 # ChatGPT 1.2026.293 ARM64 — Xray
 
-In Morphe Manager, add `https://github.com/Hirilod/chatgpt-xray-morphe` as a patch source and enable pre-release patches. Select the Xray ARM64 preview patch and the official Clone app patch. Import your own Xray configuration on the device. No user configuration is included.
+In Morphe Manager, add `https://github.com/Hirilod/chatgpt-xray-morphe` as a patch source and enable both pre-release patches and experimental app versions for this source. Select the Xray ARM64 preview patch and the official Clone app patch. Import your own Xray configuration on the device. No user configuration is included.
 
 Build the patch bundle as described below, then select Clone app and Xray ARM64 preview (limited IPC protection) in Morphe. Use the original APKM and retain only arm64-v8a. Launch ChatGPT directly. Open Settings → Xray or long-press the launcher icon and choose Xray. Importing a valid local JSON profile restarts the Xray core in place and closes existing proxy connections. Reconnect retries without restarting the clone. Stop applies to the current service lifetime. For the tested exact-domain allowlist the local CONNECT broker refuses unlisted hosts before the TLS handshake. Certificate validation stays enabled. The tested profile contains a loopback SOCKS input, a VLESS XHTTP REALITY outbound, a blackhole outbound and routing rules. Only HTTPS CONNECT port 443 is forwarded. No configuration is shipped.
 
