@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(webredirect C)
+find_package(bytehook REQUIRED CONFIG)
+add_library(webredirect SHARED webredirect.c)
+target_link_libraries(webredirect bytehook::bytehook log)
