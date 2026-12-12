@@ -84,7 +84,7 @@ public final class XrayConfigActivity extends Activity {
   LinearLayout network=section();
   row(network,"Проверить соединение",fg,()->work("Проверка chatgpt.com…",this::check));
   row(network,"Переподключить",fg,this::reconnect);
-  row(network,"Остановить Xray",fg,()->work("Остановка…",()->GuardBootstrap.command(2)?"Xray остановлен. Сеть заблокирована.":"Сервис недоступен"));
+  row(network,"Остановить Xray",fg,()->work("Остановка…",()->GuardBootstrap.command(2)?"Xray остановлен. HTTPS подключается напрямую.":"Сервис недоступен"));
   layout.addView(label("Профиль",14,muted));
   LinearLayout profile=section();
   row(profile,"Выбрать файл JSON",fg,()->{
@@ -100,7 +100,7 @@ public final class XrayConfigActivity extends Activity {
    })).show());
   layout.addView(label("Профиль VLESS + REALITY хранится в приложении. Новый файл применяется автоматически. Внешний браузер использует свои настройки сети.",14,muted));
   scroll.addView(layout);setContentView(scroll);
-  work("Проверка профиля…",()->GuardBootstrap.command(4)?"Xray запущен":new File(getFilesDir(),"xray/config.json").isFile()?"Xray остановлен":"Выберите профиль Xray");
+  work("Проверка профиля…",()->GuardBootstrap.command(4)?"Xray запущен":new File(getFilesDir(),"xray/config.json").isFile()?"Xray остановлен. HTTPS подключается напрямую.":"Прямое HTTPS-соединение. Выберите профиль, чтобы включить Xray.");
  }
  private String probe(boolean original){
   try{

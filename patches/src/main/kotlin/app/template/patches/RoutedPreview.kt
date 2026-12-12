@@ -14,6 +14,7 @@ val routedPreview = patch(name="Xray ARM64 preview (limited IPC protection)",def
    "invoke-static {p2}, Lapp/template/extension/GuardBootstrap;->applicationName(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object p2")
   document("AndroidManifest.xml").use { doc ->
    val app=doc.getElementsByTagName("application").item(0) as Element
+   app.setAttribute("android:label","ChatGPT Xray")
    app.setAttribute("android:allowBackup","false")
    app.setAttribute("android:debuggable","false")
    check(doc.getElementsByTagName("processes").length==0)

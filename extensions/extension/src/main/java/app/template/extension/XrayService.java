@@ -66,7 +66,7 @@ public final class XrayService extends Service {
                 if(!reply.optBoolean("success",false))return false;
                 coreStarted=false;
             }
-            if(!enable)return true;
+            if(!enable){route=new Route(-1,null,null);return true;}
             File config = new File(getFilesDir(), "xray/config.json");
             if (!config.isFile() || config.length() > 262144) throw new IOException("configuration unavailable");
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -130,7 +130,7 @@ public final class XrayService extends Service {
     private void startCore(){
         try{
             if(getApplication().getClass()!=android.app.Application.class)return;
-            reload(true);
+            if(getSharedPreferences("xray_mode",0).getBoolean("direct",!new File(getFilesDir(), "xray/config.json").isFile())) reload(false); else reload(true);
             broker=new LocalServerSocket(GuardBootstrap.brokerName(this));
             while(running){
                 LocalSocket client=broker.accept();
@@ -146,7 +146,8 @@ public final class XrayService extends Service {
             while(running) {
                 int op=c.getInputStream().read();
                 if(op==2||op==3||op==4){
-                    boolean ok=op==4?route!=null:reload(op==3);
+                    boolean ok=op==4?route!=null&&route.port!=-1:reload(op==3);
+                    if(ok && op!=4)getSharedPreferences("xray_mode",0).edit().putBoolean("direct",op==2).apply();
                     c.getOutputStream().write(ok?1:0);
                     continue;
                 }
@@ -179,7 +180,6 @@ public final class XrayService extends Service {
         try (ParcelFileDescriptor fdOwner=side; Socket proxy=tunnel) {
             active.add(tunnel);
             if(current!=route)return;
-            proxy.connect(new java.net.InetSocketAddress("127.0.0.1",current.port),3000);
             FileDescriptor fd=fdOwner.getFileDescriptor();
             Thread forward=new Thread(() -> {try{ByteArrayOutputStream headers=new ByteArrayOutputStream();byte[] one=new byte[1];int state=0;while(headers.size()<65536&&state<4){if(Os.read(fd,one,0,1)!=1)throw new IOException();headers.write(one[0]);int c=one[0]&255;state=(state==0&&c==13)?1:(state==1&&c==10)?2:(state==2&&c==13)?3:(state==3&&c==10)?4:(c==13?1:0);}if(state!=4)throw new IOException();byte[] h=headers.toByteArray();
             String first=new String(h,0,Math.min(h.length,1024),StandardCharsets.US_ASCII).split("\r\n",2)[0];
@@ -191,8 +191,16 @@ public final class XrayService extends Service {
                 proxy.close();
                 return;
             }
-            proxy.getOutputStream().write(h,0,h.length-2);proxy.getOutputStream().write(auth);proxy.getOutputStream().flush();byte[] b=new byte[8192];int n;while((n=Os.read(fd,b,0,b.length))>0){proxy.getOutputStream().write(b,0,n);proxy.getOutputStream().flush();}proxy.shutdownOutput();}catch(Exception ignored){try{proxy.close();}catch(IOException ignoredClose){}}});
-            forward.start();byte[] b=new byte[8192];int n;java.io.InputStream in=proxy.getInputStream();
+            if(current.port==-1){
+                proxy.connect(new java.net.InetSocketAddress(host,443),12000);
+                byte[] established="HTTP/1.1 200 Connection Established\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+                Os.write(fd,established,0,established.length);
+            }else{
+                proxy.connect(new java.net.InetSocketAddress("127.0.0.1",current.port),3000);
+                proxy.getOutputStream().write(h,0,h.length-2);proxy.getOutputStream().write(auth);proxy.getOutputStream().flush();
+            }
+            byte[] b=new byte[8192];int n;while((n=Os.read(fd,b,0,b.length))>0){proxy.getOutputStream().write(b,0,n);proxy.getOutputStream().flush();}proxy.shutdownOutput();}catch(Exception ignored){try{proxy.close();}catch(IOException ignoredClose){}}});
+            forward.start(); while(!proxy.isConnected() && !proxy.isClosed() && forward.isAlive()) Thread.sleep(10); if(!proxy.isConnected()) return; byte[] b=new byte[8192];int n;java.io.InputStream in=proxy.getInputStream();
             while((n=in.read(b))!=-1){int offset=0;while(offset<n){int count=Os.write(fd,b,offset,n-offset);if(count<=0)throw new IOException();offset+=count;}}
             forward.join(2000);
         } catch(Exception ignored) { } finally {active.remove(tunnel);}
