@@ -7,12 +7,25 @@ import org.w3c.dom.Element
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 val routedPreview = patch(name="ChatGPT Xray",default=true,
  description="ARM64: direct HTTPS without a profile or when stopped. Import JSON in Settings → Xray. Also select Clone app.") {
  compatibleWith(target)
  dependsOn(webViewOfflinePatch,adsCronetOfflinePatch,contentDescriptorGuard,valdiUrlConnectionPatch,urlConnectionPatch,xrayConfigPatch)
  execute {
+  val redirectBuilder=Fingerprint(definingClass="Lec7;",name="invoke",returnType="Ljava/lang/Object;",parameters=emptyList()).method
+  val instructions=redirectBuilder.implementation!!.instructions
+  val packageReads=instructions.mapIndexedNotNull { index, instruction ->
+   val ref=(instruction as? ReferenceInstruction)?.reference as? MethodReference
+   if(ref?.name=="getPackageName" && ref.parameterTypes.isEmpty() && ref.returnType=="Ljava/lang/String;") index else null
+  }
+  check(packageReads.size==2) { "Authentication redirect builder changed" }
+  for(index in packageReads.asReversed()) {
+   val result=instructions[index+1] as? OneRegisterInstruction ?: error("Unexpected package result")
+   redirectBuilder.addInstruction(index+2,"const-string v${result.registerA}, \"com.openai.chatgpt\"")
+  }
   val errorScreen=Fingerprint(definingClass="Le4m0;",name="invoke",returnType="Ljava/lang/Object;",parameters=listOf("Ljava/lang/Object;","Ljava/lang/Object;","Ljava/lang/Object;")).method
   val markers=errorScreen.implementation!!.instructions.mapIndexedNotNull { index, instruction ->
    val ref=(instruction as? ReferenceInstruction)?.reference as? StringReference
