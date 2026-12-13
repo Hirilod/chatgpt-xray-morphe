@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-13T11:24:43",
+  "created_at": "2026-12-13T11:31:19",
   "description": "ChatGPT Xray ARM64 with optional diagnostics",
-  "download_url": "https://github.com/Hirilod/chatgpt-xray-morphe/releases/download/v1.0.11-preview/patches-1.0.11.mpp",
+  "download_url": "https://github.com/Hirilod/chatgpt-xray-morphe/releases/download/v1.0.12-preview/patches-1.0.12.mpp",
   "signature_download_url": "",
-  "version": "1.0.11"
+  "version": "1.0.12"
 }
