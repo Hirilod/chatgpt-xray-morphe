@@ -45,7 +45,9 @@ public final class BridgeBootstrap {
     int missing=0;
     public void run(){
      if(foreground.get()!=activity||activity.isFinishing()){removeRetry();return;}
-     boolean visible=containsErrorTitle(activity.getWindow().getDecorView(),title);
+     boolean visible;
+     try{visible=containsErrorTitle(activity.getWindow().getDecorView(),title);}
+     catch(RuntimeException failure){DiagnosticLog.event(activity,"retry.screen_check.failed",failure);removeRetry();return;}
      if(visible){missing=0;if(retryButton==null)showRetry(activity);}
      else {removeRetryView();missing++;}
      if(missing<20)screenHandler.postDelayed(this,250);else screenWatcher=null;
@@ -93,6 +95,7 @@ public final class BridgeBootstrap {
  public static void start(Context c){
   if(!c.getPackageName().equals(Application.getProcessName()))return;
   app=c;
+  DiagnosticLog.installCrashHandler(c.getApplicationContext());
   if(c.getApplicationContext() instanceof Application){
    ((Application)c.getApplicationContext()).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
     public void onActivityCreated(Activity a,android.os.Bundle b){}
@@ -115,7 +118,7 @@ public final class BridgeBootstrap {
    Object click=Class.forName("zat0").getConstructor(String.class).newInstance(KEY);
    Object row=Class.forName("hct0").getConstructors()[0].newInstance(KEY,icon,label,null,click,0,false);
    ((List<Object>)items).add(row);
-  }catch(ReflectiveOperationException ignored){}
+  }catch(ReflectiveOperationException | RuntimeException failure){DiagnosticLog.event(app,"settings.insert.failed",failure);}
  }
  public static boolean handle(Object event){
   if(event==null||!"zat0".equals(event.getClass().getName())||app==null)return false;
@@ -172,6 +175,6 @@ public final class BridgeBootstrap {
      break;
     }
    }
-  }catch(ReflectiveOperationException ignored){}
+  }catch(ReflectiveOperationException | RuntimeException failure){DiagnosticLog.event(app,"settings.guest.failed",failure);}
  }
 }

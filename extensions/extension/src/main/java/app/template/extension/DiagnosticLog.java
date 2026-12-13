@@ -21,6 +21,25 @@ final class DiagnosticLog {
   }
   return result.toString();
  }
+ private static boolean crashHandlerInstalled;
+ static synchronized void installCrashHandler(Context context){
+  if(crashHandlerInstalled||context==null)return;
+  Thread.UncaughtExceptionHandler previous=Thread.getDefaultUncaughtExceptionHandler();
+  Thread.setDefaultUncaughtExceptionHandler((thread,error)->{
+   try {
+    event(context,"crash.uncaught",error);
+    StackTraceElement[] frames=error.getStackTrace();
+    for(int index=0;index<Math.min(frames.length,25);index++){
+     StackTraceElement frame=frames[index];
+     String name=frame.getClassName();
+     if(name.matches("[A-Za-z0-9_.$]{1,160}"))event(context,"crash.frame."+name+"."+frame.getMethodName()+"."+frame.getLineNumber(),null);
+    }
+   }catch(Throwable ignored){}
+   if(previous!=null)previous.uncaughtException(thread,error);
+   else android.os.Process.killProcess(android.os.Process.myPid());
+  });
+  crashHandlerInstalled=true;
+ }
  static synchronized void event(Context context,String stage,Throwable error){
   if(!enabled(context))return;
   try {
