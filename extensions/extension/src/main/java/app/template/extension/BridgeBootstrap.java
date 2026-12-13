@@ -7,36 +7,87 @@ public final class BridgeBootstrap {
  private static Context app;
  private static java.lang.ref.WeakReference<Activity> foreground=new java.lang.ref.WeakReference<>(null);
  private static android.view.View retryButton;
+ private static final android.os.Handler screenHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+ private static Runnable screenWatcher;
+ private static boolean containsNodeTitle(android.view.accessibility.AccessibilityNodeInfo node,String title,int depth){
+  if(node==null||depth>40)return false;
+  CharSequence text=node.getText();
+  if(node.isVisibleToUser() && text!=null && title.contentEquals(text))return true;
+  for(int index=0;index<node.getChildCount();index++)if(containsNodeTitle(node.getChild(index),title,depth+1))return true;
+  return false;
+ }
+ private static boolean containsErrorTitle(android.view.View view,String title){
+  if(view==retryButton||view.getVisibility()!=android.view.View.VISIBLE)return false;
+  android.view.accessibility.AccessibilityNodeProvider provider=view.getAccessibilityNodeProvider();
+  if(provider!=null){
+   java.util.List<android.view.accessibility.AccessibilityNodeInfo> nodes=provider.findAccessibilityNodeInfosByText(title,android.view.View.NO_ID);
+   if(containsNodeTitle(provider.createAccessibilityNodeInfo(android.view.View.NO_ID),title,0))return true;
+   if(nodes!=null)for(android.view.accessibility.AccessibilityNodeInfo node:nodes){
+    CharSequence text=node.getText();
+    if(node.isVisibleToUser() && text!=null && title.contentEquals(text))return true;
+   }
+  }
+  if(view instanceof android.view.ViewGroup){
+   android.view.ViewGroup group=(android.view.ViewGroup)view;
+   for(int index=0;index<group.getChildCount();index++)if(containsErrorTitle(group.getChildAt(index),title))return true;
+  }
+  return false;
+ }
  public static void certificateScreen(){
   Activity activity=foreground.get();
   if(activity==null)return;
   activity.runOnUiThread(()->{
-   if(activity.isFinishing()||retryButton!=null)return;
-   android.widget.Button button=new android.widget.Button(activity);
-   button.setText("Переподключить и открыть заново");
-   android.widget.FrameLayout.LayoutParams params=new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM);
-   float density=activity.getResources().getDisplayMetrics().density;
-   params.setMargins((int)(24*density),0,(int)(24*density),(int)(64*density));
-   button.setOnClickListener(view->{
-    button.setEnabled(false);button.setText("Подключение…");
-    new Thread(()->{
-     int result=GuardBootstrap.command(3);
-     activity.runOnUiThread(()->{
-      if(activity.isFinishing())return;
-      if(result!=1 && result!=2){button.setEnabled(true);button.setText("Не удалось подключиться — повторить");return;}
-      Intent launch=activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
-      if(launch==null){button.setEnabled(true);button.setText("Не удалось открыть приложение");return;}
-      launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
-      activity.startActivity(launch);
-      activity.finish();
-     });
-    }).start();
-   });
-   activity.addContentView(button,params);retryButton=button;
+   if(activity.isFinishing()||screenWatcher!=null)return;
+   int identifier=activity.getResources().getIdentifier("f92","string",activity.getPackageName());
+   if(identifier==0)return;
+   String title=activity.getString(identifier);
+   screenWatcher=new Runnable(){
+    int missing=0;
+    public void run(){
+     if(foreground.get()!=activity||activity.isFinishing()){removeRetry();return;}
+     boolean visible=containsErrorTitle(activity.getWindow().getDecorView(),title);
+     if(visible){missing=0;if(retryButton==null)showRetry(activity);}
+     else {removeRetryView();missing++;}
+     if(missing<20)screenHandler.postDelayed(this,250);else screenWatcher=null;
+    }
+   };
+   screenHandler.post(screenWatcher);
   });
  }
- private static void removeRetry(){
+ private static void showRetry(Activity activity){
+  android.widget.TextView button=new android.widget.TextView(activity);
+  button.setText("Переподключить и открыть заново");
+  button.setTextSize(16);
+  boolean dark=(activity.getResources().getConfiguration().uiMode&48)==32;
+  button.setTextColor(dark?android.graphics.Color.WHITE:android.graphics.Color.BLACK);
+  button.setGravity(android.view.Gravity.CENTER);
+  button.setContentDescription("Переподключить и открыть заново");
+  float density=activity.getResources().getDisplayMetrics().density;
+  android.widget.FrameLayout.LayoutParams params=new android.widget.FrameLayout.LayoutParams(-1,(int)(52*density),android.view.Gravity.BOTTOM);
+  params.setMargins((int)(24*density),0,(int)(24*density),(int)(64*density));
+  button.setOnClickListener(view->{
+   button.setEnabled(false);button.setText("Подключение…");
+   new Thread(()->{
+    int result=GuardBootstrap.command(3);
+    activity.runOnUiThread(()->{
+     if(activity.isFinishing())return;
+     if(result!=1 && result!=2){button.setEnabled(true);button.setText("Не удалось подключиться — повторить");return;}
+     Intent launch=activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
+     if(launch==null){button.setEnabled(true);button.setText("Не удалось открыть приложение");return;}
+     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
+     activity.startActivity(launch);
+     activity.finish();
+    });
+   }).start();
+  });
+  activity.addContentView(button,params);retryButton=button;
+ }
+ private static void removeRetryView(){
   if(retryButton!=null){android.view.ViewParent parent=retryButton.getParent();if(parent instanceof android.view.ViewGroup)((android.view.ViewGroup)parent).removeView(retryButton);retryButton=null;}
+ }
+ private static void removeRetry(){
+  if(screenWatcher!=null)screenHandler.removeCallbacks(screenWatcher);
+  screenWatcher=null;removeRetryView();
  }
  private static final String KEY="local_xray_settings";
  public static void start(Context c){
