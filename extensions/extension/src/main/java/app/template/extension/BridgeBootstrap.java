@@ -5,16 +5,49 @@ import java.util.List;
 
 public final class BridgeBootstrap {
  private static Context app;
+ private static java.lang.ref.WeakReference<Activity> foreground=new java.lang.ref.WeakReference<>(null);
+ private static android.view.View retryButton;
+ public static void certificateScreen(){
+  Activity activity=foreground.get();
+  if(activity==null)return;
+  activity.runOnUiThread(()->{
+   if(activity.isFinishing()||retryButton!=null)return;
+   android.widget.Button button=new android.widget.Button(activity);
+   button.setText("Переподключить и открыть заново");
+   android.widget.FrameLayout.LayoutParams params=new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM);
+   float density=activity.getResources().getDisplayMetrics().density;
+   params.setMargins((int)(24*density),0,(int)(24*density),(int)(64*density));
+   button.setOnClickListener(view->{
+    button.setEnabled(false);button.setText("Подключение…");
+    new Thread(()->{
+     int result=GuardBootstrap.command(3);
+     activity.runOnUiThread(()->{
+      if(activity.isFinishing())return;
+      if(result!=1 && result!=2){button.setEnabled(true);button.setText("Не удалось подключиться — повторить");return;}
+      Intent launch=activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
+      if(launch==null){button.setEnabled(true);button.setText("Не удалось открыть приложение");return;}
+      launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
+      activity.startActivity(launch);
+      activity.finish();
+     });
+    }).start();
+   });
+   activity.addContentView(button,params);retryButton=button;
+  });
+ }
+ private static void removeRetry(){
+  if(retryButton!=null){android.view.ViewParent parent=retryButton.getParent();if(parent instanceof android.view.ViewGroup)((android.view.ViewGroup)parent).removeView(retryButton);retryButton=null;}
+ }
  private static final String KEY="local_xray_settings";
  public static void start(Context c){
   if(!c.getPackageName().equals(Application.getProcessName()))return;
   app=c;
-  if(c.getApplicationContext() instanceof Application && DiagnosticLog.available(c)){
+  if(c.getApplicationContext() instanceof Application){
    ((Application)c.getApplicationContext()).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
     public void onActivityCreated(Activity a,android.os.Bundle b){}
     public void onActivityStarted(Activity a){}
-    public void onActivityResumed(Activity a){DiagnosticLog.event(a,"app.activity.resumed",null);}
-    public void onActivityPaused(Activity a){DiagnosticLog.event(a,"app.activity.paused",null);}
+    public void onActivityResumed(Activity a){foreground=new java.lang.ref.WeakReference<>(a);DiagnosticLog.event(a,"app.activity.resumed",null);}
+    public void onActivityPaused(Activity a){removeRetry();foreground.clear();DiagnosticLog.event(a,"app.activity.paused",null);}
     public void onActivityStopped(Activity a){DiagnosticLog.event(a,"app.activity.stopped",null);}
     public void onActivitySaveInstanceState(Activity a,android.os.Bundle b){}
     public void onActivityDestroyed(Activity a){}

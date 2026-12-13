@@ -4,12 +4,22 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import org.w3c.dom.Element
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 val routedPreview = patch(name="ChatGPT Xray",default=true,
  description="ARM64: direct HTTPS without a profile or when stopped. Import JSON in Settings → Xray. Also select Clone app.") {
  compatibleWith(target)
  dependsOn(webViewOfflinePatch,adsCronetOfflinePatch,contentDescriptorGuard,valdiUrlConnectionPatch,urlConnectionPatch,xrayConfigPatch)
  execute {
+  val errorScreen=Fingerprint(definingClass="Le4m0;",name="invoke",returnType="Ljava/lang/Object;",parameters=listOf("Ljava/lang/Object;","Ljava/lang/Object;","Ljava/lang/Object;")).method
+  val markers=errorScreen.implementation!!.instructions.mapIndexedNotNull { index, instruction ->
+   val ref=(instruction as? ReferenceInstruction)?.reference as? StringReference
+   if(ref?.string=="UntrustedNetworkCertificateScreen") index else null
+  }
+  check(markers.size==1) { "Certificate error screen changed" }
+  errorScreen.addInstruction(markers.single(),"invoke-static {}, Lapp/template/extension/BridgeBootstrap;->certificateScreen()V")
   Fingerprint(definingClass="Lpapa/PerfAppComponentFactory;",name="instantiateApplication",returnType="Landroid/app/Application;",parameters=listOf("Ljava/lang/ClassLoader;","Ljava/lang/String;")).method.addInstructions(0,
    "invoke-static {p2}, Lapp/template/extension/GuardBootstrap;->applicationName(Ljava/lang/String;)Ljava/lang/String;\nmove-result-object p2")
   document("AndroidManifest.xml").use { doc ->
