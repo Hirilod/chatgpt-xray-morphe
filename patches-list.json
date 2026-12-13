@@ -1,11 +1,43 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "patches": [
     {
-      "name": "ChatGPT Xray — диагностика",
+      "name": "ChatGPT Xray",
       "description": "ARM64: direct HTTPS without a profile or when stopped. Import JSON in Settings → Xray. Also select Clone app.",
       "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.openai.chatgpt",
+          "name": "ChatGPT",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#10A37F",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.2026.293",
+              "versionCodes": {
+                "ARM64_V8A": 2629310,
+                "ARMEABI_V7A": 2629310,
+                "X86": 2629310,
+                "X86_64": 2629310
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Xray: подробная диагностика",
+      "description": "Временный журнал сетевых событий и ошибок с выгрузкой в файл.",
+      "default": false,
       "category": null,
       "compatiblePackages": [
         {

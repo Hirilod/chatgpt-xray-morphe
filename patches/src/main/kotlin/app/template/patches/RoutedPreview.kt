@@ -5,7 +5,7 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import org.w3c.dom.Element
 
-val routedPreview = patch(name="ChatGPT Xray — диагностика",default=true,
+val routedPreview = patch(name="ChatGPT Xray",default=true,
  description="ARM64: direct HTTPS without a profile or when stopped. Import JSON in Settings → Xray. Also select Clone app.") {
  compatibleWith(target)
  dependsOn(webViewOfflinePatch,adsCronetOfflinePatch,contentDescriptorGuard,valdiUrlConnectionPatch,urlConnectionPatch,xrayConfigPatch)

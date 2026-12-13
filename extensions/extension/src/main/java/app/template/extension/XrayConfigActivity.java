@@ -97,12 +97,14 @@ public final class XrayConfigActivity extends Activity {
   row(network,"Проверить соединение",fg,()->work("Проверка chatgpt.com…",this::check));
   row(network,"Переподключить",fg,this::reconnect);
   row(network,"Остановить Xray",fg,()->work("Остановка…",()->GuardBootstrap.command(2)==1?"Xray остановлен. HTTPS подключается напрямую.":"Сервис недоступен"));
+  if(DiagnosticLog.available(this)){
   layout.addView(label("Диагностика (временно)",14,muted));
   LinearLayout diagnostics=section();
   row(diagnostics,"Включить диагностику",fg,()->work("Включение…",()->{new File(getFilesDir(),"xray-diagnostics.enabled").createNewFile();DiagnosticLog.event(this,"diagnostics.enabled",null);return "Диагностика включена";}));
   row(diagnostics,"Выключить диагностику",fg,()->work("Выключение…",()->{DiagnosticLog.event(this,"diagnostics.disabled",null);return new File(getFilesDir(),"xray-diagnostics.enabled").delete()?"Диагностика выключена":"Диагностика уже выключена";}));
   row(diagnostics,"Сохранить журнал",fg,()->{Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.setType("text/plain");intent.addCategory(Intent.CATEGORY_OPENABLE);intent.putExtra(Intent.EXTRA_TITLE,"chatgpt-xray-diagnostics.txt");startActivityForResult(intent,EXPORT_LOG);});
   row(diagnostics,"Очистить журнал",fg,()->work("Очистка…",()->{DiagnosticLog.file(this).delete();return "Журнал очищен";}));
+  }
   layout.addView(label("Профиль",14,muted));
   LinearLayout profile=section();
   row(profile,"Выбрать файл JSON",fg,()->{

@@ -6,7 +6,11 @@ import java.nio.charset.StandardCharsets;
 
 final class DiagnosticLog {
  static File file(Context context){return new File(context.getFilesDir(),"xray-diagnostics.log");}
- static boolean enabled(Context context){return new File(context.getFilesDir(),"xray-diagnostics.enabled").exists();}
+ static boolean available(Context context){
+  try(InputStream ignored=context.getAssets().open("xray-diagnostics-enabled")){return true;}
+  catch(IOException unavailable){return false;}
+ }
+ static boolean enabled(Context context){return available(context) && new File(context.getFilesDir(),"xray-diagnostics.enabled").exists();}
  static synchronized void event(Context context,String stage,Throwable error){
   if(!enabled(context))return;
   try {
