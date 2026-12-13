@@ -120,6 +120,16 @@ public final class BridgeBootstrap {
    ((List<Object>)items).add(row);
   }catch(ReflectiveOperationException | RuntimeException failure){DiagnosticLog.event(app,"settings.insert.failed",failure);}
  }
+ public static boolean handleSettingsClick(Object callback){
+  if(callback==null||app==null)return false;
+  try{
+   if(callback.getClass().getField("a").getByte(callback)!=14)return false;
+   Object item=callback.getClass().getField("c").get(callback);
+   if(item==null||!"hct0".equals(item.getClass().getName())||!KEY.equals(item.getClass().getField("a").get(item)))return false;
+   app.startActivity(new Intent(app,XrayConfigActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+   return true;
+  }catch(ReflectiveOperationException | RuntimeException failure){DiagnosticLog.event(app,"settings.click.failed",failure);return false;}
+ }
  public static boolean handle(Object event){
   if(event==null||!"zat0".equals(event.getClass().getName())||app==null)return false;
   try{

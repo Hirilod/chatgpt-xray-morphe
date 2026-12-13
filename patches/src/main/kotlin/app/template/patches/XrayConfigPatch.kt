@@ -45,6 +45,15 @@ val xrayConfigPatch = patch {
   Fingerprint(definingClass="Lr281;",name="m",returnType="V",parameters=listOf("Lnv90;","Ljava/lang/String;","Le240;","I","Lwbt0;","Ljava/lang/Integer;","I")).method.apply {
    addInstructions(0,"invoke-static/range {p0 .. p1}, Lapp/template/extension/BridgeBootstrap;->insert(Ljava/lang/Object;Ljava/lang/String;)V")
   }
+  Fingerprint(definingClass="Lzrh0;",name="invoke",returnType="Ljava/lang/Object;",parameters=emptyList()).method.apply {
+   addInstructions(0,"""
+    invoke-static/range {p0 .. p0}, Lapp/template/extension/BridgeBootstrap;->handleSettingsClick(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :original
+    sget-object v0, Lq111;->a:Lq111;
+    return-object v0
+   """,ExternalLabel("original",getInstruction(0)))
+  }
   Fingerprint(definingClass="Lbjt0;",name="L",returnType="V",parameters=listOf("Lwbt0;")).method.apply {
    addInstructions(0,"""
     invoke-static/range {p1 .. p1}, Lapp/template/extension/BridgeBootstrap;->handle(Ljava/lang/Object;)Z
@@ -55,3 +64,4 @@ val xrayConfigPatch = patch {
   }
  }
 }
+
