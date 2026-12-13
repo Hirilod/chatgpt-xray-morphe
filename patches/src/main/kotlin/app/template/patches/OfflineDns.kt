@@ -5,7 +5,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 
 @Suppress("unused")
-val offlineDns = patch(name = "Internal test: offline DNS failure", description = "For offline prototype testing only.", default = false) {
+val offlineDns = patch {
     compatibleWith(target)
     execute {
         Fingerprint(

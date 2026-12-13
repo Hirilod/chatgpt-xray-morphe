@@ -7,11 +7,7 @@ import app.morphe.patcher.patch.resourceFile
 import org.w3c.dom.Element
 
 @Suppress("unused")
-val prepareXray = patch(
-    name = "Prepare Xray (inactive prototype)",
-    description = "INACTIVE OFFLINE PROTOTYPE: embeds libXray and removes INTERNET permission. Xray and app networking cannot work.",
-    default = false,
-) {
+val prepareXray = patch {
     compatibleWith(target)
     dependsOn(removeMicrophone)
     extendWith("extensions/extension.mpe")

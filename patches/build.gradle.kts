@@ -13,14 +13,13 @@ plugins {
 group = "app.template"
 
 patches {
-    // TODO: Update this section with your project details.
     about {
-        name = "ChatGPT Xray ARM64 preview"
-        description = "Experimental app proxy with limited IPC protection"
-        source = "https://github.com/MorpheApp/morphe-patches-template"
-        author = "Local prototype"
-        contact = "Not published"
-        website = "https://github.com/XTLS/libXray"
+        name = "ChatGPT Xray"
+        description = "ARM64 HTTPS routing with optional Xray"
+        source = "https://github.com/Hirilod/chatgpt-xray-morphe"
+        author = "Hirilod"
+        contact = "https://github.com/Hirilod/chatgpt-xray-morphe/issues"
+        website = "https://github.com/Hirilod/chatgpt-xray-morphe"
         license = "GPLv3"
     }
 }

@@ -5,8 +5,8 @@ import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import org.w3c.dom.Element
 
-val routedPreview = patch(name="Xray ARM64 preview (limited IPC protection)",default=true,
- description="Enables INTERNET for embedded Xray. Guard covers known transports only. No global IPC isolation.") {
+val routedPreview = patch(name="ChatGPT Xray",default=true,
+ description="ARM64: direct HTTPS without a profile or when stopped. Import JSON in Settings → Xray. Also select Clone app.") {
  compatibleWith(target)
  dependsOn(webViewOfflinePatch,adsCronetOfflinePatch,contentDescriptorGuard,valdiUrlConnectionPatch,urlConnectionPatch,xrayConfigPatch)
  execute {

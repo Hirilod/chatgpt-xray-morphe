@@ -4,7 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 
 /** Exact-version OkHttp DNS handling; not a global DNS or leak guarantee. */
-val proxyDnsPatch = patch(name="Internal test: restrict OkHttp DNS",default=false) {
+val proxyDnsPatch = patch {
  compatibleWith(target)
  dependsOn(prepareXray)
  execute {

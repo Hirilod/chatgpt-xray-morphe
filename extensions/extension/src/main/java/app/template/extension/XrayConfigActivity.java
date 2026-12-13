@@ -53,16 +53,27 @@ public final class XrayConfigActivity extends Activity {
    runOnUiThread(()->{busy=false;if(!isDestroyed())status.setText(message);});
   }).start();
  }
+ private String mode(){
+  switch(GuardBootstrap.command(4)){
+   case 1:return "Xray запущен";
+   case 2:return "Прямое HTTPS-соединение. Для Xray выберите профиль или подключите сохранённый.";
+   case 0:return "Сеть заблокирована. Проверьте профиль Xray.";
+   default:return "Сетевой сервис недоступен";
+  }
+ }
+ private String activate(){
+  return GuardBootstrap.command(3)==1?check():mode();
+ }
  private String check(){
   java.util.concurrent.FutureTask<String> original=new java.util.concurrent.FutureTask<>(()->probe(true));
   new Thread(original).start();
   String adapter=probe(false);
   String app;
   try{app=original.get(25,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception failed){app="нет ответа";}
-  return "ChatGPT (OkHttp) — "+app+"\nURLConnection — "+adapter;
+  return mode()+"\nChatGPT (OkHttp) — "+app+"\nURLConnection — "+adapter;
  }
  private void reconnect(){
-  work("Подключение…",()->GuardBootstrap.command(3)?check():"Не удалось запустить Xray. Проверьте профиль.");
+  work("Подключение…",this::activate);
  }
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
@@ -84,7 +95,7 @@ public final class XrayConfigActivity extends Activity {
   LinearLayout network=section();
   row(network,"Проверить соединение",fg,()->work("Проверка chatgpt.com…",this::check));
   row(network,"Переподключить",fg,this::reconnect);
-  row(network,"Остановить Xray",fg,()->work("Остановка…",()->GuardBootstrap.command(2)?"Xray остановлен. HTTPS подключается напрямую.":"Сервис недоступен"));
+  row(network,"Остановить Xray",fg,()->work("Остановка…",()->GuardBootstrap.command(2)==1?"Xray остановлен. HTTPS подключается напрямую.":"Сервис недоступен"));
   layout.addView(label("Профиль",14,muted));
   LinearLayout profile=section();
   row(profile,"Выбрать файл JSON",fg,()->{
@@ -92,15 +103,15 @@ public final class XrayConfigActivity extends Activity {
    startActivityForResult(i,PICK_CONFIG);
   });
   row(profile,"Удалить профиль",dark?0xffff7777:0xffbf2828,()->new android.app.AlertDialog.Builder(this)
-   .setTitle("Удалить профиль Xray?").setMessage("Соединения будут закрыты. Для подключения потребуется файл JSON.")
+   .setTitle("Удалить профиль Xray?").setMessage("Соединения будут закрыты. HTTPS будет подключаться напрямую.")
    .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(dialog,id)->work("Удаление…",()->{
-    if(!GuardBootstrap.command(2))return "Не удалось остановить Xray";
+    if(GuardBootstrap.command(2)!=1)return "Не удалось остановить Xray";
     android.util.AtomicFile f=new android.util.AtomicFile(new File(getFilesDir(),"xray/config.json"));
-    f.delete();return f.getBaseFile().exists()?"Не удалось удалить профиль":"Профиль удалён";
+    f.delete();return f.getBaseFile().exists()?"Не удалось удалить профиль":"Профиль удалён. HTTPS подключается напрямую.";
    })).show());
   layout.addView(label("Профиль VLESS + REALITY хранится в приложении. Новый файл применяется автоматически. Внешний браузер использует свои настройки сети.",14,muted));
   scroll.addView(layout);setContentView(scroll);
-  work("Проверка профиля…",()->GuardBootstrap.command(4)?"Xray запущен":new File(getFilesDir(),"xray/config.json").isFile()?"Xray остановлен. HTTPS подключается напрямую.":"Прямое HTTPS-соединение. Выберите профиль, чтобы включить Xray.");
+  work("Проверка профиля…",this::mode);
  }
  private String probe(boolean original){
   try{
@@ -135,7 +146,7 @@ public final class XrayConfigActivity extends Activity {
    File dir=new File(getFilesDir(),"xray");if(!dir.isDirectory()&&!dir.mkdir())throw new IllegalStateException();
    android.util.AtomicFile file=new android.util.AtomicFile(new File(dir,"config.json"));FileOutputStream out=file.startWrite();
    try {out.write(content);file.finishWrite(out);}catch(Exception e){file.failWrite(out);throw e;}
-   return GuardBootstrap.command(3)?check():"Профиль сохранён, но Xray не запустился";
+   return activate();
   }catch(Exception e){return "Не удалось импортировать профиль. Проверьте файл JSON.";}
   });
  }

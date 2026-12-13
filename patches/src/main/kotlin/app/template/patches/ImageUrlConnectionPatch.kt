@@ -9,7 +9,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Exact-version image URL loader only. Local file/content URLs remain local. */
-val imageUrlConnectionPatch = patch(name="Internal test: route image URLConnection",default=false) {
+val imageUrlConnectionPatch = patch {
  compatibleWith(target)
  dependsOn(guardOfflinePatch)
  execute {
@@ -27,7 +27,7 @@ val imageUrlConnectionPatch = patch(name="Internal test: route image URLConnecti
   method.replaceInstruction(targets[0].first,targets[0].second)
  }
 }
-val imageUrlConnectionSmokeTest = patch(name="Internal test: image URLConnection adapter",default=false) {
+val imageUrlConnectionSmokeTest = patch {
  compatibleWith(target)
  dependsOn(imageUrlConnectionPatch)
  execute {Fingerprint(definingClass="Lcom/openai/chatgpt/app/MainApplication;",name="onCreate",returnType="V",parameters=emptyList()).method.addInstruction(0,"invoke-static {}, Lapp/template/extension/StrictUrlConnectionBridge;->smokeTest()V")}

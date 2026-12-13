@@ -8,11 +8,7 @@ import app.morphe.patcher.patch.resourceFile
 
 /** Offline-only test. ARM64 and exact target version; not an audited security boundary. */
 @Suppress("unused")
-val guardOfflinePatch = patch(
-    name = "Internal test: offline network guard",
-    description = "Experimental ARM64 process guard; INTERNET remains removed, Xray not yet connected.",
-    default = false,
-) {
+val guardOfflinePatch = patch {
     compatibleWith(target)
     dependsOn(okHttpBridgePatch)
     execute {

@@ -127,11 +127,27 @@ public final class XrayService extends Service {
             return true;
         }catch(Throwable ignored){return false;}
     }
+    private boolean profileExists(){
+        return new File(getFilesDir(),"xray/config.json").exists();
+    }
+    private synchronized int command(int operation){
+        if(operation==4)return route==null?0:route.port==-1?2:1;
+        boolean enable=operation==3 && profileExists();
+        if(!enable && operation==3 && route!=null && route.port==-1)return 2;
+        if(enable && !getSharedPreferences("xray_mode",0).edit().putBoolean("direct",false).commit()){
+            route=null;
+            for(Socket socket:active)try{socket.close();}catch(IOException ignored){}
+            return 0;
+        }
+        if(!reload(enable))return 0;
+        if(operation==2 && !getSharedPreferences("xray_mode",0).edit().putBoolean("direct",true).commit())return 0;
+        return operation==3&&!enable?2:1;
+    }
     private void startCore(){
         try{
             if(getApplication().getClass()!=android.app.Application.class)return;
-            if(getSharedPreferences("xray_mode",0).getBoolean("direct",!new File(getFilesDir(), "xray/config.json").isFile())) reload(false); else reload(true);
             broker=new LocalServerSocket(GuardBootstrap.brokerName(this));
+            reload(HttpsTunnel.useXray(profileExists(),getSharedPreferences("xray_mode",0).getBoolean("direct",false)));
             while(running){
                 LocalSocket client=broker.accept();
                 if(client.getPeerCredentials().getUid()!=getApplicationInfo().uid){client.close();continue;}
@@ -146,9 +162,7 @@ public final class XrayService extends Service {
             while(running) {
                 int op=c.getInputStream().read();
                 if(op==2||op==3||op==4){
-                    boolean ok=op==4?route!=null&&route.port!=-1:reload(op==3);
-                    if(ok && op!=4)getSharedPreferences("xray_mode",0).edit().putBoolean("direct",op==2).apply();
-                    c.getOutputStream().write(ok?1:0);
+                    c.getOutputStream().write(command(op));
                     continue;
                 }
                 if(op!=1)return;
@@ -175,35 +189,31 @@ public final class XrayService extends Service {
         } catch(Exception ignored) { }
     }
     private void forward(ParcelFileDescriptor side, Route current) {
-        Socket tunnel=new Socket();
-        byte[] auth=current.auth;
-        try (ParcelFileDescriptor fdOwner=side; Socket proxy=tunnel) {
-            active.add(tunnel);
-            if(current!=route)return;
-            FileDescriptor fd=fdOwner.getFileDescriptor();
-            Thread forward=new Thread(() -> {try{ByteArrayOutputStream headers=new ByteArrayOutputStream();byte[] one=new byte[1];int state=0;while(headers.size()<65536&&state<4){if(Os.read(fd,one,0,1)!=1)throw new IOException();headers.write(one[0]);int c=one[0]&255;state=(state==0&&c==13)?1:(state==1&&c==10)?2:(state==2&&c==13)?3:(state==3&&c==10)?4:(c==13?1:0);}if(state!=4)throw new IOException();byte[] h=headers.toByteArray();
-            String first=new String(h,0,Math.min(h.length,1024),StandardCharsets.US_ASCII).split("\r\n",2)[0];
-            if(!first.matches("CONNECT [a-zA-Z0-9._-]+:443 HTTP/1[.][01]")) throw new IOException();
-            String host=first.substring(8,first.indexOf(':')).toLowerCase(java.util.Locale.ROOT);
-            if(current.allowed!=null&&!current.allowed.contains(host)){
-                byte[] denied="HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
-                Os.write(fd,denied,0,denied.length);
-                proxy.close();
-                return;
+        try (ParcelFileDescriptor owner=side; Socket proxy=new Socket(java.net.Proxy.NO_PROXY)) {
+            active.add(proxy);
+            FileDescriptor descriptor=owner.getFileDescriptor();
+            try {
+                if(current!=route)return;
+                Os.setsockoptTimeval(descriptor,android.system.OsConstants.SOL_SOCKET,
+                    android.system.OsConstants.SO_RCVTIMEO,android.system.StructTimeval.fromMillis(15000));
+                FileInputStream input=new FileInputStream(descriptor);
+                java.io.FileOutputStream output=new java.io.FileOutputStream(descriptor);
+                if(!HttpsTunnel.open(input,output,proxy,current.port,current.auth,current.allowed))return;
+                Os.setsockoptTimeval(descriptor,android.system.OsConstants.SOL_SOCKET,
+                    android.system.OsConstants.SO_RCVTIMEO,android.system.StructTimeval.fromMillis(0));
+                if(current!=route)return;
+                workers.execute(()->{
+                    try {
+                        HttpsTunnel.copy(input,proxy.getOutputStream());
+                        proxy.shutdownOutput();
+                    } catch(IOException failure){try{proxy.close();}catch(IOException ignored){}}
+                });
+                HttpsTunnel.copy(proxy.getInputStream(),output);
+            } finally {
+                active.remove(proxy);
+                try{Os.shutdown(descriptor,android.system.OsConstants.SHUT_RDWR);}catch(Exception ignored){}
             }
-            if(current.port==-1){
-                proxy.connect(new java.net.InetSocketAddress(host,443),12000);
-                byte[] established="HTTP/1.1 200 Connection Established\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
-                Os.write(fd,established,0,established.length);
-            }else{
-                proxy.connect(new java.net.InetSocketAddress("127.0.0.1",current.port),3000);
-                proxy.getOutputStream().write(h,0,h.length-2);proxy.getOutputStream().write(auth);proxy.getOutputStream().flush();
-            }
-            byte[] b=new byte[8192];int n;while((n=Os.read(fd,b,0,b.length))>0){proxy.getOutputStream().write(b,0,n);proxy.getOutputStream().flush();}proxy.shutdownOutput();}catch(Exception ignored){try{proxy.close();}catch(IOException ignoredClose){}}});
-            forward.start(); while(!proxy.isConnected() && !proxy.isClosed() && forward.isAlive()) Thread.sleep(10); if(!proxy.isConnected()) return; byte[] b=new byte[8192];int n;java.io.InputStream in=proxy.getInputStream();
-            while((n=in.read(b))!=-1){int offset=0;while(offset<n){int count=Os.write(fd,b,offset,n-offset);if(count<=0)throw new IOException();offset+=count;}}
-            forward.join(2000);
-        } catch(Exception ignored) { } finally {active.remove(tunnel);}
+        } catch(Exception ignored) { }
     }
 
     @Override public void onDestroy() {

@@ -27,12 +27,12 @@ public final class GuardBootstrap {
   public void onServiceDisconnected(android.content.ComponentName name){stop();}
   public void onBindingDied(android.content.ComponentName name){stop();}
  };
- static synchronized boolean command(int op){
-  if(control==null||owner==null)return false;
+ static synchronized int command(int op){
+  if(control==null||owner==null)return -1;
   try{
    control.getOutputStream().write(op);
-   return control.getInputStream().read()==1;
-  }catch(IOException ignored){return false;}
+   return control.getInputStream().read();
+  }catch(IOException ignored){return -1;}
  }
  public static boolean hasBroker(){return owner!=null && control!=null;}
  public static void stop(){
@@ -70,7 +70,7 @@ public final class GuardBootstrap {
      LocalSocket channel=new LocalSocket();
      try {channel.connect(new LocalSocketAddress(brokerName(context)));
       if(channel.getPeerCredentials().getUid()!=expectedUid)throw new IOException("Untrusted broker");
-      channel.setSoTimeout(5000);control=channel;
+      channel.setSoTimeout(15000);control=channel;
       try {
        LocalSocket web = new LocalSocket();
        web.connect(new LocalSocketAddress(brokerName(context)));

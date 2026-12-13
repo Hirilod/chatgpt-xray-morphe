@@ -14,15 +14,11 @@ internal val target = Compatibility(
     packageName = "com.openai.chatgpt",
     apkFileType = ApkFileType.APKM,
     appIconColor = 0x10A37F,
-    targets = listOf(AppTarget(version = "1.2026.293", isExperimental = true, versionCodes = mapOf(SupportedAbi.ARM64_V8A to 2629310, SupportedAbi.ARMEABI_V7A to 2629310, SupportedAbi.X86 to 2629310, SupportedAbi.X86_64 to 2629310))),
+    targets = listOf(AppTarget(version = "1.2026.293", isExperimental = false, versionCodes = mapOf(SupportedAbi.ARM64_V8A to 2629310, SupportedAbi.ARMEABI_V7A to 2629310, SupportedAbi.X86 to 2629310, SupportedAbi.X86_64 to 2629310))),
 )
 
 @Suppress("unused")
-val removeMicrophone = patch(
-    name = "Disable microphone (experimental)",
-    description = "Removes microphone permissions. Voice UI and network paths may remain; camera is retained.",
-    default = false,
-) {
+val removeMicrophone = patch {
     compatibleWith(target)
     execute {
         document("AndroidManifest.xml").use { doc ->

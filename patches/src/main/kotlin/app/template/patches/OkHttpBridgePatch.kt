@@ -6,11 +6,7 @@ import app.morphe.patcher.patch.patch
 
 /** Experimental hook; depends on the offline-only scaffold, so it cannot route yet. */
 @Suppress("unused")
-val okHttpBridgePatch = patch(
-    name = "Internal test: OkHttp Xray bridge",
-    description = "Experimental OkHttp hook. Networking remains disabled; not a complete fail-closed implementation.",
-    default = false,
-) {
+val okHttpBridgePatch = patch {
     compatibleWith(target)
     dependsOn(proxyDnsPatch)
     execute {

@@ -11,11 +11,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Version-specific prototype. Additional WebView construction paths may exist. */
-val webViewOfflinePatch = patch(
- name = "Internal test: disable WebView networking",
- description = "Experimental; disables network loads at identified WebView constructors.",
- default = false,
-) {
+val webViewOfflinePatch = patch {
  compatibleWith(target)
  dependsOn(guardOfflinePatch)
  execute {

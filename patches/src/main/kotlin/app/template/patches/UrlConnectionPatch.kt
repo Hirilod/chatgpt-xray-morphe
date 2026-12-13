@@ -9,7 +9,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** One audited HttpURLConnection GET factory, not every URLConnection in the app. */
-val urlConnectionPatch = patch(name="Internal test: route URLConnection GET",default=false) {
+val urlConnectionPatch = patch {
  compatibleWith(target)
  dependsOn(guardOfflinePatch)
  execute {
@@ -28,7 +28,7 @@ val urlConnectionPatch = patch(name="Internal test: route URLConnection GET",def
  }
 }
 
-val urlConnectionSmokeTest = patch(name="Internal test: URLConnection reflection",default=false) {
+val urlConnectionSmokeTest = patch {
  compatibleWith(target)
  dependsOn(urlConnectionPatch)
  execute {

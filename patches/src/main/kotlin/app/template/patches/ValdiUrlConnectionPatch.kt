@@ -8,7 +8,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Version-specific Valdi HTTP transports. Does not alter authentication logic. */
-val valdiUrlConnectionPatch = patch(name="Internal test: route Valdi URLConnection",default=false) {
+val valdiUrlConnectionPatch = patch {
  compatibleWith(target)
  dependsOn(imageUrlConnectionPatch)
  execute {

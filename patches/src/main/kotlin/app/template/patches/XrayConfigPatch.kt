@@ -9,7 +9,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.patch.resourceFile
 
 /** Experimental configuration UI; does not enable internet in the clone. */
-val xrayConfigPatch = patch(name="Internal test: import Xray configuration",default=false) {
+val xrayConfigPatch = patch {
  compatibleWith(target)
  dependsOn(guardOfflinePatch)
  execute {

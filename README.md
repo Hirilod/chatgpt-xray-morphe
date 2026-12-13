@@ -1,12 +1,21 @@
-> Experimental direct HTTPS mode when Xray is stopped is untested on a device. Other protocols remain restricted. Enabling direct mode permits traffic outside Xray.
+# ChatGPT Xray · ARM64
 
-# ChatGPT 1.2026.293 ARM64 — Xray
+1.0.3 RC1 targets ChatGPT 1.2026.293 (2629310), original four-architecture APKM. This release has desktop checks only; Android verification is pending.
 
-In Morphe Manager, add `https://github.com/Hirilod/chatgpt-xray-morphe` as a patch source and enable both pre-release patches and experimental app versions for this source. Select the Xray ARM64 preview patch and the official Clone app patch. Import your own Xray configuration on the device. No user configuration is included.
+1. Add `https://github.com/Hirilod/chatgpt-xray-morphe` to Morphe Manager and enable prerelease patches. Refresh the source. Experimental app versions are no longer required.
+2. Select **ChatGPT Xray** (default) and the official **Clone app** patch. Keep only arm64-v8a. Install the resulting clone alongside the original.
+3. Launch ChatGPT Xray. Without a profile, supported HTTPS connections go directly to their destinations, including DNS resolution outside Xray. No system VPN or bundled server profile is required.
+4. Open Settings → Xray to import your own JSON. Use a single loopback SOCKS input, one VLESS + REALITY outbound, blackhole and routing rules. A new profile reloads the core and closes old tunnels. Reconnect retries the saved profile. Stop switches to direct HTTPS and persists across launches. Deleting the profile enables direct HTTPS.
 
-Build the patch bundle as described below, then select Clone app and Xray ARM64 preview (limited IPC protection) in Morphe. Use the original APKM and retain only arm64-v8a. Launch ChatGPT directly. Open Settings → Xray or long-press the launcher icon and choose Xray. Importing a valid local JSON profile restarts the Xray core in place and closes existing proxy connections. Reconnect retries without restarting the clone. Stop applies to the current service lifetime. For the tested exact-domain allowlist the local CONNECT broker refuses unlisted hosts before the TLS handshake. Certificate validation stays enabled. The tested profile contains a loopback SOCKS input, a VLESS XHTTP REALITY outbound, a blackhole outbound and routing rules. Only HTTPS CONNECT port 443 is forwarded. No configuration is shipped.
+With Xray enabled, the broker does not retry failed proxy connections directly. Invalid profiles can block connections until replaced or stopped. The broker supports CONNECT to port 443 only. Original TLS validation remains in the client. The main process remains restricted and uses the private :xray service in both modes. External browsers, arbitrary received sockets and indirect IPC are outside verified coverage. Microphone permission is removed; voice UI may remain. No guarantee of complete isolation or account compatibility.
 
-The manifest denies INTERNET by default and allows the :xray process. The service uses a plain Android Application, and is bound by the main process. The phone showed GID 3003 only in :xray. Both the original OkHttp adapter and the separate URLConnection adapter returned 200 concurrently. Earlier version tests failed when the server endpoint was unavailable and when the service was stopped. Tests used chatgpt.com without an account. No system VPN is requested. External browsers, arbitrary received sockets and other indirect IPC are outside the verified coverage. Android service workers remain offline. The microphone permission is removed. No claim is made about authentication, voice UI, app integrity checks or real account data.
+## Build and verification
 
-The source archive excludes the Xray native library. Run prepare-libxray.ps1 to prepare it before building. The included harness reference is not a reproducible build of the prebuilt guard binary. The harness reference file shows the guard source with additional probe code and is not a reproducible build of the prebuilt binary. The experimental seccomp supervisor is excluded. Historical notes follow.
+Run `prepare-libxray.ps1` before `./gradlew :patches:buildAndroid generatePatchesList` with Android SDK and JDK 21. The source excludes the Xray native library. The included guard harness is a reference, not a reproducible build of the prebuilt binary.
 
+```sh
+javac -d build/tests TunnelTest.java extensions/extension/src/main/java/app/template/extension/HttpsTunnel.java
+java -ea -cp build/tests app.template.extension.TunnelTest
+```
+
+Append `live` to perform a direct HTTPS GET to chatgpt.com without credentials. Before promoting RC1, check fresh installation without JSON, reconnect without JSON, stop and cold restart, import and profile deletion, unavailable server without direct fallback, WebView, text and attachments on ARM64 Android. Verify traffic separately from UI status.

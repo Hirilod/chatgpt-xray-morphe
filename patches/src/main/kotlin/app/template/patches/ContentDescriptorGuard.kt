@@ -8,7 +8,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Narrow defense for identified content input paths; not a whole-app IPC boundary. */
-val contentDescriptorGuard = patch(name="Internal test: validate content descriptors",default=false) {
+val contentDescriptorGuard = patch {
  compatibleWith(target)
  dependsOn(guardOfflinePatch)
  execute {

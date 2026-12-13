@@ -6,11 +6,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 
 /** Version-specific ad-event Cronet transport; does not cover other Cronet clients. */
-val adsCronetOfflinePatch = patch(
- name = "Internal test: disable advertising Cronet",
- description = "Disables the identified ad-event transport in this ChatGPT version.",
- default = false,
-) {
+val adsCronetOfflinePatch = patch {
  compatibleWith(target)
  dependsOn(guardOfflinePatch)
  execute {
