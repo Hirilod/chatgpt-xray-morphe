@@ -17,6 +17,7 @@ import org.json.JSONObject;
 /** Local configuration importer. Credentials remain in app-private storage. */
 public final class XrayConfigActivity extends Activity {
  private static final int PICK_CONFIG=841;
+ private static final int EXPORT_LOG=842;
  private TextView status;
  private LinearLayout layout;
  private int fg,muted,card;
@@ -96,6 +97,12 @@ public final class XrayConfigActivity extends Activity {
   row(network,"Проверить соединение",fg,()->work("Проверка chatgpt.com…",this::check));
   row(network,"Переподключить",fg,this::reconnect);
   row(network,"Остановить Xray",fg,()->work("Остановка…",()->GuardBootstrap.command(2)==1?"Xray остановлен. HTTPS подключается напрямую.":"Сервис недоступен"));
+  layout.addView(label("Диагностика (временно)",14,muted));
+  LinearLayout diagnostics=section();
+  row(diagnostics,"Включить диагностику",fg,()->work("Включение…",()->{new File(getFilesDir(),"xray-diagnostics.enabled").createNewFile();DiagnosticLog.event(this,"diagnostics.enabled",null);return "Диагностика включена";}));
+  row(diagnostics,"Выключить диагностику",fg,()->work("Выключение…",()->{DiagnosticLog.event(this,"diagnostics.disabled",null);return new File(getFilesDir(),"xray-diagnostics.enabled").delete()?"Диагностика выключена":"Диагностика уже выключена";}));
+  row(diagnostics,"Сохранить журнал",fg,()->{Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.setType("text/plain");intent.addCategory(Intent.CATEGORY_OPENABLE);intent.putExtra(Intent.EXTRA_TITLE,"chatgpt-xray-diagnostics.txt");startActivityForResult(intent,EXPORT_LOG);});
+  row(diagnostics,"Очистить журнал",fg,()->work("Очистка…",()->{DiagnosticLog.file(this).delete();return "Журнал очищен";}));
   layout.addView(label("Профиль",14,muted));
   LinearLayout profile=section();
   row(profile,"Выбрать файл JSON",fg,()->{
@@ -126,11 +133,20 @@ public final class XrayConfigActivity extends Activity {
     int code=c.getResponseCode();
     return code>=100?"HTTPS "+code:"нет ответа";
    }finally{c.disconnect();}
-  }catch(Exception e){return "нет соединения";}
+  }catch(Exception e){DiagnosticLog.event(this,original?"probe.okhttp.failed":"probe.urlconnection.failed",e);return "нет соединения";}
  }
  @Override protected void onActivityResult(int request,int result,Intent data) {
   super.onActivityResult(request,result,data);
-  if(request!=PICK_CONFIG||result!=RESULT_OK||data==null||data.getData()==null)return;
+  if(result!=RESULT_OK||data==null||data.getData()==null)return;
+  if(request==EXPORT_LOG){
+   work("Сохранение журнала…",()->{
+    try(InputStream input=new java.io.FileInputStream(DiagnosticLog.file(this));java.io.OutputStream output=getContentResolver().openOutputStream(data.getData())){
+     if(output==null)throw new java.io.IOException();byte[] buffer=new byte[8192];int count;while((count=input.read(buffer))!=-1)output.write(buffer,0,count);
+     return "Журнал сохранён";
+    }catch(Exception failure){return "Не удалось сохранить журнал";}
+   });return;
+  }
+  if(request!=PICK_CONFIG)return;
   work("Применение профиля…",()->{
   try {
    ByteArrayOutputStream bytes=new ByteArrayOutputStream();

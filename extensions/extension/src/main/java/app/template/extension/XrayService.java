@@ -58,6 +58,7 @@ public final class XrayService extends Service {
     private final java.util.Set<Socket> active=java.util.concurrent.ConcurrentHashMap.newKeySet();
     private boolean coreStarted;
     private synchronized boolean reload(boolean enable){
+        DiagnosticLog.event(this,enable?"reload.xray.begin":"reload.direct.begin",null);
         route=null;
         for(Socket s:active)try{s.close();}catch(IOException ignored){}
         try {
@@ -66,7 +67,7 @@ public final class XrayService extends Service {
                 if(!reply.optBoolean("success",false))return false;
                 coreStarted=false;
             }
-            if(!enable){route=new Route(-1,null,null);return true;}
+            if(!enable){route=new Route(-1,null,null);DiagnosticLog.event(this,"reload.direct.ready",null);return true;}
             File config = new File(getFilesDir(), "xray/config.json");
             if (!config.isFile() || config.length() > 262144) throw new IOException("configuration unavailable");
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -116,6 +117,7 @@ public final class XrayService extends Service {
             JSONObject response = new JSONObject(LibXray.invoke(request.toString()));
             if (!response.optBoolean("success", false)) throw new IOException("core start failed");
             coreStarted = true;
+            DiagnosticLog.event(this,"xray.core.started",null);
             try (Socket probe = new Socket("127.0.0.1", port)) {
                 probe.setSoTimeout(5000);
                 probe.getOutputStream().write("CONNECT example.invalid:443 HTTP/1.1\r\nHost: example.invalid:443\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
@@ -123,9 +125,10 @@ public final class XrayService extends Service {
                 String status = new java.io.BufferedReader(new java.io.InputStreamReader(probe.getInputStream(), StandardCharsets.US_ASCII)).readLine();
                 if (status == null || !status.contains(" 407 ")) throw new IOException("proxy authentication unavailable");
             }
+            DiagnosticLog.event(this,"xray.proxy.ready",null);
             route=new Route(port,auth,permitted(parsed));
             return true;
-        }catch(Throwable ignored){return false;}
+        }catch(Throwable failure){DiagnosticLog.event(this,"reload.failed",failure);return false;}
     }
     private boolean profileExists(){
         return new File(getFilesDir(),"xray/config.json").exists();
@@ -167,8 +170,8 @@ public final class XrayService extends Service {
                 }
                 if(op!=1)return;
                 Route current=route;
-                if(current==null){c.getOutputStream().write(0);continue;}
-                if(!capacity.tryAcquire()){c.getOutputStream().write(0);continue;}
+                if(current==null){DiagnosticLog.event(this,"channel.no_route",null);c.getOutputStream().write(0);continue;}
+                if(!capacity.tryAcquire()){DiagnosticLog.event(this,"channel.capacity",null);c.getOutputStream().write(0);continue;}
                 boolean sent=false;
                 ParcelFileDescriptor[] pair=null;
                 try {
@@ -198,7 +201,9 @@ public final class XrayService extends Service {
                     android.system.OsConstants.SO_RCVTIMEO,android.system.StructTimeval.fromMillis(15000));
                 FileInputStream input=new FileInputStream(descriptor);
                 java.io.FileOutputStream output=new java.io.FileOutputStream(descriptor);
-                if(!HttpsTunnel.open(input,output,proxy,current.port,current.auth,current.allowed))return;
+                DiagnosticLog.event(this,current.port==-1?"tunnel.direct.open":"tunnel.xray.open",null);
+                if(!HttpsTunnel.open(input,output,proxy,current.port,current.auth,current.allowed)){DiagnosticLog.event(this,"tunnel.denied",null);return;}
+                DiagnosticLog.event(this,"tunnel.connected",null);
                 Os.setsockoptTimeval(descriptor,android.system.OsConstants.SOL_SOCKET,
                     android.system.OsConstants.SO_RCVTIMEO,android.system.StructTimeval.fromMillis(0));
                 if(current!=route)return;
@@ -213,7 +218,7 @@ public final class XrayService extends Service {
                 active.remove(proxy);
                 try{Os.shutdown(descriptor,android.system.OsConstants.SHUT_RDWR);}catch(Exception ignored){}
             }
-        } catch(Exception ignored) { }
+        } catch(Exception failure) { DiagnosticLog.event(this,"tunnel.failed",failure); }
     }
 
     @Override public void onDestroy() {
