@@ -15,6 +15,15 @@ val routedPreview = patch(name="ChatGPT Xray",default=true,
  compatibleWith(target)
  dependsOn(webViewOfflinePatch,adsCronetOfflinePatch,contentDescriptorGuard,valdiUrlConnectionPatch,urlConnectionPatch,xrayConfigPatch)
  execute {
+  val purchases=Fingerprint(definingClass="Lcuq0;",name="e",returnType="V",parameters=listOf("Ljava/lang/String;")).method
+  val purchaseInstructions=purchases.implementation!!.instructions
+  val permissionChecks=purchaseInstructions.mapIndexedNotNull { index, instruction ->
+   val ref=(instruction as? ReferenceInstruction)?.reference as? MethodReference
+   if(ref?.name=="checkCallingOrSelfPermission" && ref.parameterTypes.map { it.toString() }==listOf("Ljava/lang/String;") && ref.returnType=="I") index else null
+  }
+  check(permissionChecks.size==1) { "Purchases permission check changed" }
+  val permissionResult=purchaseInstructions[permissionChecks.single()+1] as? OneRegisterInstruction ?: error("Unexpected permission result")
+  purchases.addInstruction(permissionChecks.single()+2,"const/4 v${permissionResult.registerA}, 0x0")
   val redirectBuilder=Fingerprint(definingClass="Lec7;",name="invoke",returnType="Ljava/lang/Object;",parameters=emptyList()).method
   val instructions=redirectBuilder.implementation!!.instructions
   val packageReads=instructions.mapIndexedNotNull { index, instruction ->
