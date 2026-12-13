@@ -9,6 +9,17 @@ public final class BridgeBootstrap {
  public static void start(Context c){
   if(!c.getPackageName().equals(Application.getProcessName()))return;
   app=c;
+  if(c.getApplicationContext() instanceof Application && DiagnosticLog.available(c)){
+   ((Application)c.getApplicationContext()).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
+    public void onActivityCreated(Activity a,android.os.Bundle b){}
+    public void onActivityStarted(Activity a){}
+    public void onActivityResumed(Activity a){DiagnosticLog.event(a,"app.activity.resumed",null);}
+    public void onActivityPaused(Activity a){DiagnosticLog.event(a,"app.activity.paused",null);}
+    public void onActivityStopped(Activity a){DiagnosticLog.event(a,"app.activity.stopped",null);}
+    public void onActivitySaveInstanceState(Activity a,android.os.Bundle b){}
+    public void onActivityDestroyed(Activity a){}
+   });
+  }
  }
  @SuppressWarnings("unchecked")
  public static void insert(Object items,String key){

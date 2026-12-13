@@ -191,7 +191,10 @@ public final class XrayService extends Service {
             }
         } catch(Exception ignored) { }
     }
+    private final java.util.concurrent.atomic.AtomicLong sequence=new java.util.concurrent.atomic.AtomicLong();
     private void forward(ParcelFileDescriptor side, Route current) {
+        final long identifier=sequence.incrementAndGet();
+        final String event="tunnel."+identifier+".";
         try (ParcelFileDescriptor owner=side; Socket proxy=new Socket(java.net.Proxy.NO_PROXY)) {
             active.add(proxy);
             FileDescriptor descriptor=owner.getFileDescriptor();
@@ -201,24 +204,26 @@ public final class XrayService extends Service {
                     android.system.OsConstants.SO_RCVTIMEO,android.system.StructTimeval.fromMillis(15000));
                 FileInputStream input=new FileInputStream(descriptor);
                 java.io.FileOutputStream output=new java.io.FileOutputStream(descriptor);
-                DiagnosticLog.event(this,current.port==-1?"tunnel.direct.open":"tunnel.xray.open",null);
-                if(!HttpsTunnel.open(input,output,proxy,current.port,current.auth,current.allowed)){DiagnosticLog.event(this,"tunnel.denied",null);return;}
-                DiagnosticLog.event(this,"tunnel.connected",null);
+                DiagnosticLog.event(this,event+(current.port==-1?"direct.open":"xray.open"),null);
+                if(!HttpsTunnel.open(input,output,proxy,current.port,current.auth,current.allowed)){DiagnosticLog.event(this,event+"denied",null);return;}
+                DiagnosticLog.event(this,event+"proxy.socket.connected",null);
                 Os.setsockoptTimeval(descriptor,android.system.OsConstants.SOL_SOCKET,
                     android.system.OsConstants.SO_RCVTIMEO,android.system.StructTimeval.fromMillis(0));
                 if(current!=route)return;
                 workers.execute(()->{
                     try {
                         HttpsTunnel.copy(input,proxy.getOutputStream());
+                        DiagnosticLog.event(this,event+"client.eof",null);
                         proxy.shutdownOutput();
-                    } catch(IOException failure){try{proxy.close();}catch(IOException ignored){}}
+                    } catch(IOException failure){DiagnosticLog.event(this,event+"client.write.failed",failure);try{proxy.close();}catch(IOException ignored){}}
                 });
                 HttpsTunnel.copy(proxy.getInputStream(),output);
+                DiagnosticLog.event(this,event+"proxy.eof",null);
             } finally {
                 active.remove(proxy);
                 try{Os.shutdown(descriptor,android.system.OsConstants.SHUT_RDWR);}catch(Exception ignored){}
             }
-        } catch(Exception failure) { DiagnosticLog.event(this,"tunnel.failed",failure); }
+        } catch(Exception failure) { DiagnosticLog.event(this,event+"failed",failure); }
     }
 
     @Override public void onDestroy() {

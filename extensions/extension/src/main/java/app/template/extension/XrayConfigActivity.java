@@ -22,6 +22,9 @@ public final class XrayConfigActivity extends Activity {
  private LinearLayout layout;
  private int fg,muted,card;
  private boolean busy;
+ private boolean updatingSwitches;
+ private android.widget.Switch xraySwitch,diagnosticSwitch;
+ private volatile int currentMode=-1;
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private TextView label(String t,int size,int color){
   TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);
@@ -44,18 +47,34 @@ public final class XrayConfigActivity extends Activity {
   line.setMinimumHeight(dp(54));line.setFocusable(true);line.setOnClickListener(v->{if(!busy)click.run();});
   group.addView(line);
  }
+ private android.widget.Switch toggle(LinearLayout group,String title){
+  LinearLayout line=new LinearLayout(this);line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+  TextView text=label(title,16,fg);line.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+  android.widget.Switch control=new android.widget.Switch(this);
+  control.setContentDescription(title);
+  LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,-2);params.setMargins(dp(8),0,dp(18),0);
+  line.addView(control,params);line.setMinimumHeight(dp(54));group.addView(line);return control;
+ }
+ private void syncSwitches(){
+  updatingSwitches=true;
+  if(xraySwitch!=null){xraySwitch.setChecked(currentMode==1);xraySwitch.setEnabled(!busy && currentMode>=0);}
+  if(diagnosticSwitch!=null){diagnosticSwitch.setChecked(DiagnosticLog.enabled(this));diagnosticSwitch.setEnabled(!busy);}
+  updatingSwitches=false;
+ }
  private void work(String progress,java.util.concurrent.Callable<String> run){
   if(busy)return;
-  busy=true;status.setText(progress);
+  busy=true;syncSwitches();status.setText(progress);
   new Thread(()->{
    String result;
    try{result=run.call();}catch(Exception e){result="Не удалось применить настройки";}
+   currentMode=GuardBootstrap.command(4);
    String message=result;
-   runOnUiThread(()->{busy=false;if(!isDestroyed())status.setText(message);});
+   runOnUiThread(()->{busy=false;if(!isDestroyed()){status.setText(message);syncSwitches();}});
   }).start();
  }
  private String mode(){
-  switch(GuardBootstrap.command(4)){
+  currentMode=GuardBootstrap.command(4);
+  switch(currentMode){
    case 1:return "Xray запущен";
    case 2:return "Прямое HTTPS-соединение. Для Xray выберите профиль или подключите сохранённый.";
    case 0:return "Сеть заблокирована. Проверьте профиль Xray.";
@@ -94,19 +113,49 @@ public final class XrayConfigActivity extends Activity {
   TextView title=label("Xray",20,fg);title.setTypeface(null,1);header.addView(title);layout.addView(header);
   status=label("",15,muted);layout.addView(status);
   LinearLayout network=section();
+  xraySwitch=toggle(network,"Xray");
+  xraySwitch.setEnabled(false);
+  xraySwitch.setOnCheckedChangeListener((button,checked)->{
+   if(updatingSwitches||busy)return;
+   work(checked?"Подключение…":"Остановка…",()->{
+    if(checked){if(!new File(getFilesDir(),"xray/config.json").isFile())return "Сначала добавьте конфигурацию Xray";return activate();}
+    return GuardBootstrap.command(2)==1?"Xray выключен. HTTPS подключается напрямую.":"Не удалось отключить Xray";
+   });
+  });
   row(network,"Проверить соединение",fg,()->work("Проверка chatgpt.com…",this::check));
   row(network,"Переподключить",fg,this::reconnect);
-  row(network,"Остановить Xray",fg,()->work("Остановка…",()->GuardBootstrap.command(2)==1?"Xray остановлен. HTTPS подключается напрямую.":"Сервис недоступен"));
   if(DiagnosticLog.available(this)){
   layout.addView(label("Диагностика (временно)",14,muted));
   LinearLayout diagnostics=section();
-  row(diagnostics,"Включить диагностику",fg,()->work("Включение…",()->{new File(getFilesDir(),"xray-diagnostics.enabled").createNewFile();DiagnosticLog.event(this,"diagnostics.enabled",null);return "Диагностика включена";}));
-  row(diagnostics,"Выключить диагностику",fg,()->work("Выключение…",()->{DiagnosticLog.event(this,"diagnostics.disabled",null);return new File(getFilesDir(),"xray-diagnostics.enabled").delete()?"Диагностика выключена":"Диагностика уже выключена";}));
+  diagnosticSwitch=toggle(diagnostics,"Записывать диагностику");
+  diagnosticSwitch.setChecked(DiagnosticLog.enabled(this));
+  diagnosticSwitch.setOnCheckedChangeListener((button,checked)->{
+   if(updatingSwitches||busy)return;
+   work(checked?"Включение диагностики…":"Выключение диагностики…",()->{
+    File marker=new File(getFilesDir(),"xray-diagnostics.enabled");
+    if(checked){if(!marker.exists()&&!marker.createNewFile())return "Не удалось включить диагностику";DiagnosticLog.event(this,"diagnostics.enabled",null);return "Диагностика включена";}
+    DiagnosticLog.event(this,"diagnostics.disabled",null);
+    return !marker.exists()||marker.delete()?"Диагностика выключена":"Не удалось выключить диагностику";
+   });
+  });
   row(diagnostics,"Сохранить журнал",fg,()->{Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.setType("text/plain");intent.addCategory(Intent.CATEGORY_OPENABLE);intent.putExtra(Intent.EXTRA_TITLE,"chatgpt-xray-diagnostics.txt");startActivityForResult(intent,EXPORT_LOG);});
   row(diagnostics,"Очистить журнал",fg,()->work("Очистка…",()->{DiagnosticLog.file(this).delete();return "Журнал очищен";}));
   }
   layout.addView(label("Профиль",14,muted));
   LinearLayout profile=section();
+  row(profile,"Ввести конфигурацию JSON",fg,()->{
+   android.widget.EditText editor=new android.widget.EditText(this);
+   editor.setSingleLine(false);editor.setMinLines(6);editor.setMaxLines(15);
+   editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+   editor.setHint("Вставьте JSON конфигурации");
+   editor.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+   new android.app.AlertDialog.Builder(this).setTitle("Конфигурация Xray").setView(editor)
+    .setNegativeButton("Отмена",null).setPositiveButton("Сохранить",(dialog,which)->{
+     byte[] content=editor.getText().toString().getBytes(StandardCharsets.UTF_8);
+     editor.setText("");
+     work("Применение профиля…",()->saveConfig(content));
+    }).show();
+  });
   row(profile,"Выбрать файл JSON",fg,()->{
    Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
    startActivityForResult(i,PICK_CONFIG);
@@ -133,6 +182,7 @@ public final class XrayConfigActivity extends Activity {
     c.setInstanceFollowRedirects(false);
     c.setRequestProperty("Connection","close");
     int code=c.getResponseCode();
+    DiagnosticLog.event(this,(original?"probe.okhttp.http.":"probe.urlconnection.http.")+code,null);
     return code>=100?"HTTPS "+code:"нет ответа";
    }finally{c.disconnect();}
   }catch(Exception e){DiagnosticLog.event(this,original?"probe.okhttp.failed":"probe.urlconnection.failed",e);return "нет соединения";}
@@ -156,7 +206,14 @@ public final class XrayConfigActivity extends Activity {
     if(input==null)throw new IllegalArgumentException();byte[] buffer=new byte[4096];int n;
     while((n=input.read(buffer))!=-1){if(bytes.size()+n>262144)throw new IllegalArgumentException();bytes.write(buffer,0,n);}
    }
-   byte[] content=bytes.toByteArray();JSONObject cfg=new JSONObject(new String(content,StandardCharsets.UTF_8));cfg.getJSONObject("routing").getJSONArray("rules");
+   return saveConfig(bytes.toByteArray());
+  }catch(Exception e){return "Не удалось импортировать профиль. Проверьте файл JSON.";}
+  });
+ }
+ private String saveConfig(byte[] content){
+  try {
+   if(content.length>262144)throw new IllegalArgumentException();
+   JSONObject cfg=new JSONObject(new String(content,StandardCharsets.UTF_8));cfg.getJSONObject("routing").getJSONArray("rules");
    JSONArray inputs=cfg.getJSONArray("inbounds");if(inputs.length()!=1||!"socks".equals(inputs.getJSONObject(0).optString("protocol"))||!"127.0.0.1".equals(inputs.getJSONObject(0).optString("listen")))throw new IllegalArgumentException();
    JSONArray outs=cfg.getJSONArray("outbounds");int proxy=0,reject=0;
    for(int i=0;i<outs.length();i++){String p=outs.getJSONObject(i).optString("protocol");if("vless".equals(p)){if(!"reality".equals(outs.getJSONObject(i).getJSONObject("streamSettings").getString("security")))throw new IllegalArgumentException();proxy++;}else if("blackhole".equals(p))reject++;else throw new IllegalArgumentException();}
@@ -166,6 +223,5 @@ public final class XrayConfigActivity extends Activity {
    try {out.write(content);file.finishWrite(out);}catch(Exception e){file.failWrite(out);throw e;}
    return activate();
   }catch(Exception e){return "Не удалось импортировать профиль. Проверьте файл JSON.";}
-  });
  }
 }
